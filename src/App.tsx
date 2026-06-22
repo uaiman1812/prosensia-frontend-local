@@ -3,11 +3,21 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Login from './components/Login';
 import ProductsPage from './components/ProductsPage';
 import CartPage from './components/CartPage';
+import PostsPage from './components/PostsPage';
 import AuthGuard from './components/AuthGuard';
 import { useAuthStore } from './store/authStore';
 import './App.css';
 
-const queryClient = new QueryClient();
+// ✅ React Query Client with default options
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 5 * 60 * 1000, // 5 minutes
+      refetchOnWindowFocus: false,
+      retry: 1,
+    },
+  },
+});
 
 function AppContent() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -25,6 +35,7 @@ function AppContent() {
             <Route path="/" element={<ProductsPage />} />
             <Route path="/products" element={<ProductsPage />} />
             <Route path="/cart" element={<CartPage />} />
+            <Route path="/posts" element={<PostsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </>
