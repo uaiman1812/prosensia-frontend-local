@@ -1,21 +1,50 @@
 import axios from 'axios';
+import { PaginationPayload, PaginationParams } from '../types/pagination';
 
 const API_URL = 'https://dummyjson.com';
 const JSON_PLACEHOLDER_URL = 'https://jsonplaceholder.typicode.com';
 
-// ✅ DummyJSON API (for auth, products, cart)
 export const dummyApi = axios.create({
   baseURL: API_URL,
   headers: { 'Content-Type': 'application/json' },
 });
 
-// ✅ JSONPlaceholder API (for posts)
 export const jsonApi = axios.create({
   baseURL: JSON_PLACEHOLDER_URL,
   headers: { 'Content-Type': 'application/json' },
 });
 
-// Add token to DummyJSON requests
+// ✅ Utility function for URL query string construction
+export function buildQueryString(params: Record<string, string | number | boolean>): string {
+  const searchParams = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    searchParams.append(key, String(value));
+  });
+  return searchParams.toString();
+}
+
+// ✅ Generic API fetcher with pagination
+export async function fetchPaginated<T>(
+  endpoint: string,
+  params: PaginationParams
+): Promise<PaginationPayload<T>> {
+  const queryString = buildQueryString({
+    limit: params.limit,
+    skip: (params.page - 1) * params.limit,
+  });
+  const response = await dummyApi.get(`${endpoint}?${queryString}`);
+  
+  // ✅ DummyJSON returns { products: [], total: number, ... }
+  // We need to map it to our PaginationPayload structure
+  return {
+    data: response.data.products || response.data.data || [],
+    total: response.data.total || 0,
+    skip: response.data.skip || 0,
+    limit: response.data.limit || params.limit,
+  };
+}
+
+// Add token interceptor
 dummyApi.interceptors.request.use((config) => {
   const token = localStorage.getItem('auth-storage');
   if (token) {
@@ -25,9 +54,7 @@ dummyApi.interceptors.request.use((config) => {
       if (state?.user?.token) {
         config.headers.Authorization = `Bearer ${state.user.token}`;
       }
-    } catch (e) {
-      // ignore
-    }
+    } catch (e) {}
   }
   return config;
 });
@@ -38,21 +65,12 @@ export const authApi = {
     const response = await dummyApi.post('/auth/login', { username, password });
     return response.data;
   },
-  getCurrentUser: async () => {
-    const response = await dummyApi.get('/auth/me');
-    return response.data;
-  },
 };
 
-// ============ PRODUCTS API ============
+// ============ PRODUCTS API (Paginated) ============
 export const productsApi = {
-  getAll: async () => {
-    const response = await dummyApi.get('/products?limit=20');
-    return response.data.products;
-  },
-  getById: async (id: number) => {
-    const response = await dummyApi.get(`/products/${id}`);
-    return response.data;
+  getPaginated: async (params: PaginationParams) => {
+    return fetchPaginated<any>('/products', params);
   },
 };
 
@@ -79,18 +97,6 @@ export const cartApi = {
 export const postsApi = {
   getAll: async () => {
     const response = await jsonApi.get('/posts?_limit=10');
-    return response.data;
-  },
-  getById: async (id: number) => {
-    const response = await jsonApi.get(`/posts/${id}`);
-    return response.data;
-  },
-};
-
-// ============ USERS API (JSONPlaceholder) ============
-export const usersApi = {
-  getAll: async () => {
-    const response = await jsonApi.get('/users');
     return response.data;
   },
 };
